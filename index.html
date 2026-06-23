@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#C77DFF" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="MOVE" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="description" content="MOVE – Találj programot a közeledben és csatlakozz emberekhez!" />
+  <link rel="manifest" href="manifest.json" />
+  <!-- Apple touch icons -->
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>MOVE</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; overflow: hidden; font-family: -apple-system, 'SF Pro Display', 'Inter', BlinkMacSystemFont, sans-serif; background: #fff; }
+    #root { height: 100dvh; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; position: relative; overflow: hidden; }
+    ::-webkit-scrollbar { display: none; }
+    input, button { font-family: inherit; }
+    @keyframes pulse-ring {
+      0% { transform: scale(1); opacity: 0.7; }
+      50% { transform: scale(1.5); opacity: 0; }
+      100% { transform: scale(1); opacity: 0; }
+    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-in { animation: fadeIn 0.22s ease forwards; }
+    /* Install banner */
+    #install-banner { display: none; position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: #222; color: #fff; border-radius: 16px; padding: 12px 18px; font-size: 13px; font-weight: 600; z-index: 9999; box-shadow: 0 4px 24px #0004; gap: 10px; align-items: center; max-width: 340px; width: calc(100% - 32px); }
+    #install-banner button { background: #C77DFF; border: none; color: #fff; border-radius: 10px; padding: 7px 14px; font-size: 12px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
+    #install-banner .close-btn { background: none; color: #888; padding: 0 4px; font-size: 18px; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<!-- PWA Install Banner -->
+<div id="install-banner">
+  <span>📲 Telepítsd appként a főképernyőre!</span>
+  <button id="install-btn">Telepítés</button>
+  <button class="close-btn" id="close-banner">✕</button>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+const CATS = [
+  { id:"kavezas", label:"Kávézás", emoji:"☕", color:"#C77DFF" },
+  { id:"sport", label:"Sport", emoji:"⚡", color:"#FF6B6B" },
+  { id:"buli", label:"Buli", emoji:"🎉", color:"#FFD166" },
+  { id:"gaming", label:"Gaming", emoji:"🎮", color:"#06D6A0" },
+  { id:"tarsas", label:"Társasjáték", emoji:"🎲", color:"#4CC9F0" },
+  { id:"kultura", label:"Kultúra", emoji:"🎨", color:"#F77F00" },
+  { id:"tanulas", label:"Tanulás", emoji:"📚", color:"#7209B7" },
+  { id:"kirandulas", label:"Kirándulás", emoji:"🏔️", color:"#2DC653" },
+];
+
+const CITIES = [
+  {name:"Budapest",x:390,y:195,size:"major"},
+  {name:"Debrecen",x:620,y:175,size:"large"},
+  {name:"Miskolc",x:530,y:115,size:"large"},
+  {name:"Pécs",x:345,y:360,size:"large"},
+  {name:"Győr",x:215,y:155,size:"large"},
+  {name:"Szeged",x:530,y:355,size:"large"},
+  {name:"Nyíregyháza",x:660,y:145,size:"medium"},
+  {name:"Kecskemét",x:460,y:275,size:"medium"},
+  {name:"Székesfehérvár",x:315,y:230,size:"medium"},
+  {name:"Szombathely",x:130,y:205,size:"medium"},
+  {name:"Szolnok",x:510,y:245,size:"medium"},
+  {name:"Tatabánya",x:278,y:175,size:"small"},
+  {name:"Kaposvár",x:290,y:340,size:"small"},
+  {name:"Veszprém",x:268,y:245,size:"small"},
+  {name:"Zalaegerszeg",x:170,y:285,size:"small"},
+  {name:"Eger",x:510,y:145,size:"small"},
+  {name:"Nagykanizsa",x:200,y:330,size:"small"},
+  {name:"Dunaújváros",x:375,y:268,size:"small"},
+  {name:"Sopron",x:115,y:155,size:"small"},
+  {name:"Békéscsaba",x:635,y:300,size:"small"},
+  {name:"Szekszárd",x:385,y:315,size:"small"},
+  {name:"Esztergom",x:330,y:145,size:"small"},
+  {name:"Gyöngyös",x:470,y:160,size:"small"},
+  {name:"Érd",x:362,y:218,size:"small"},
+  {name:"Hódmező-\nvásárhely",x:545,y:325,size:"small"},
+];
+
+const FORESTS = [
+  {cx:260,cy:242,rx:46,ry:28},{cx:155,cy:272,rx:38,ry:22},
+  {cx:480,cy:145,rx:42,ry:22},{cx:530,cy:128,rx:38,ry:20},
+  {cx:340,cy:355,rx:40,ry:22},{cx:185,cy:312,rx:32,ry:18},
+  {cx:615,cy:155,rx:30,ry:18},{cx:130,cy:132,rx:30,ry:18},
+];
+
+const HILLS = [
+  "M215,140 Q250,115 295,130 Q320,145 310,170 Q285,185 250,175 Q220,165 215,140Z",
+  "M450,100 Q490,88 545,100 Q575,115 565,140 Q540,155 505,148 Q472,138 450,120Z",
+  "M110,170 Q135,158 160,168 Q175,180 168,198 Q150,210 128,202 Q110,192 110,170Z",
+];
+
+const HUNGARY = "M115,125L130,108L155,102L178,95L200,88L225,85L248,80L268,72L288,68L308,65L330,62L355,60L375,58L398,57L420,58L442,62L462,68L480,72L498,80L515,88L530,95L548,100L568,108L590,115L612,120L635,125L655,128L672,132L690,138L710,145L725,152L738,162L748,172L752,182L755,192L755,202L752,212L748,222L742,230L735,238L725,245L715,252L705,258L692,262L678,265L665,268L650,272L638,278L628,285L618,292L608,300L598,308L588,315L578,322L568,330L558,338L548,345L538,352L528,358L515,365L500,370L485,373L470,375L455,376L440,376L425,375L410,373L395,370L380,366L365,362L350,358L335,355L320,352L305,350L290,348L275,345L260,340L245,335L230,328L218,322L207,315L197,308L188,300L178,292L168,285L158,278L148,272L138,265L128,258L118,252L108,245L100,238L93,228L88,218L85,208L83,198L83,188L85,178L88,168L93,158L100,148L108,138Z";
+
+// Storage key
+const STORE_KEY = "move_events_v1";
+const STORE_JOINED = "move_joined_v1";
+const STORE_PROFILE = "move_profile_v1";
+
+function loadEvents() {
+  try {
+    const s = localStorage.getItem(STORE_KEY);
+    if (s) return JSON.parse(s);
+  } catch(e) {}
+  return [
+    {id:1,name:"Kávézós reggel",category:"kavezas",location:"Szimpla Kert, Budapest",desc:"Lazán kávézunk, ismerkedünk.",date:"2026-06-25",time:"10:00",maxCount:8,participants:["Ádám","Petra","Bence"],cx:390,cy:195,organizer:"Petra K.",chat:[{user:"Petra K.",msg:"Sziasztok! Ott lesztek? ☕"},{user:"Ádám",msg:"Igen, 10-re ott vagyok!"}]},
+    {id:2,name:"Foci a Nagyerdőn",category:"sport",location:"Nagyerdő, Debrecen",desc:"5v5 baráti meccs.",date:"2026-06-26",time:"17:00",maxCount:10,participants:["Dani","Zsolt","Máté","Gábor"],cx:620,cy:175,organizer:"Dani B.",chat:[{user:"Dani B.",msg:"Kell még 2 ember!"}]},
+    {id:3,name:"Gaming Night",category:"gaming",location:"Gamer Café, Miskolc",desc:"Valorant + League of Legends.",date:"2026-06-27",time:"20:00",maxCount:6,participants:["Norbi","Levi"],cx:530,cy:115,organizer:"Norbi T.",chat:[{user:"Norbi T.",msg:"PC vagy konzol?"}]},
+    {id:4,name:"Mecsek Túra",category:"kirandulas",location:"Mecsek, Pécs",desc:"Könnyű hegyi túra.",date:"2026-06-28",time:"08:00",maxCount:12,participants:["Anna","Kriszti","Tibor","Réka","Misi"],cx:345,cy:360,organizer:"Anna V.",chat:[{user:"Anna V.",msg:"Hozzatok vizet! 🥾"}]},
+    {id:5,name:"Catan Bajnokság",category:"tarsas",location:"Board Game Café, Győr",desc:"Catan és Ticket to Ride.",date:"2026-06-29",time:"18:00",maxCount:8,participants:["Luca","Bea"],cx:215,cy:155,organizer:"Luca M.",chat:[]},
+    {id:6,name:"Street Art Séta",category:"kultura",location:"Belváros, Szeged",desc:"Szeged legjobb falfestményei.",date:"2026-06-30",time:"15:00",maxCount:15,participants:["Kinga","Olivér","Fanni"],cx:530,cy:355,organizer:"Kinga R.",chat:[{user:"Kinga R.",msg:"Dóm térnél találkozunk!"}]},
+  ];
+}
+
+function saveEvents(evs) { try { localStorage.setItem(STORE_KEY, JSON.stringify(evs)); } catch(e){} }
+function loadJoined() { try { const s=localStorage.getItem(STORE_JOINED); if(s) return JSON.parse(s); } catch(e){} return [1]; }
+function saveJoined(j) { try { localStorage.setItem(STORE_JOINED, JSON.stringify(j)); } catch(e){} }
+function loadProfile() { try { const s=localStorage.getItem(STORE_PROFILE); if(s) return JSON.parse(s); } catch(e){} return {name:"Te",age:"",bio:"",avatar:"👤"}; }
+function saveProfile(p) { try { localStorage.setItem(STORE_PROFILE, JSON.stringify(p)); } catch(e){} }
+
+function getCat(id) { return CATS.find(c=>c.id===id)||CATS[0]; }
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let state = {
+  tab: "map",
+  events: loadEvents(),
+  joined: loadJoined(),
+  profile: loadProfile(),
+  selectedEvent: null,
+  filters: [],
+  mapVb: {x:60,y:50,w:740,h:360},
+  chatInputs: {},
+  createForm: {name:"",desc:"",location:"",date:"",time:"",maxCount:10,category:"kavezas"},
+  createSaved: false,
+  exploreSearch: "",
+  editProfile: false,
+  editProfileForm: null,
+};
+
+function setState(patch) {
+  Object.assign(state, typeof patch === "function" ? patch(state) : patch);
+  render();
+}
+
+// ── SVG MAP ───────────────────────────────────────────────────────────────────
+function buildMap() {
+  const {events, selectedEvent, filters, mapVb} = state;
+  const filtered = events.filter(e=> filters.length===0 || filters.includes(e.category));
+  const vb = `${mapVb.x} ${mapVb.y} ${mapVb.w} ${mapVb.h}`;
+
+  const svgNS = "http://www.w3.org/2000/svg";
+
+  const svg = document.createElementNS(svgNS,"svg");
+  svg.setAttribute("viewBox", vb);
+  svg.setAttribute("id","map-svg");
+  svg.style.cssText = "width:100%;height:100%;display:block;touch-action:none;";
+
+  svg.innerHTML = `
+  <defs>
+    <linearGradient id="wg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#60b8e8"/>
+      <stop offset="100%" stop-color="#3a9fd4"/>
+    </linearGradient>
+    <linearGradient id="lg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e8f5d0"/>
+      <stop offset="100%" stop-color="#d0e8b0"/>
+    </linearGradient>
+    <radialGradient id="hg" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#c2d890" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#a8c870" stop-opacity="0.25"/>
+    </radialGradient>
+    <radialGradient id="fg" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#4a7a2c" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#2d5a1a" stop-opacity="0.65"/>
+    </radialGradient>
+    <filter id="ls" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="2" dy="3" stdDeviation="5" flood-color="#00000028"/>
+    </filter>
+    <filter id="ps">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#00000055"/>
+    </filter>
+  </defs>
+
+  <!-- Sky/water bg -->
+  <rect x="-200" y="-200" width="1400" height="900" fill="#a8d5f5"/>
+
+  <!-- Neighbor lands -->
+  <rect x="-200" y="-200" width="340" height="900" fill="#d8ecc0" opacity="0.45"/>
+  <rect x="710" y="-200" width="500" height="900" fill="#d8ecc0" opacity="0.45"/>
+  <rect x="-200" y="-200" width="1400" height="285" fill="#d8ecc0" opacity="0.45"/>
+  <rect x="-200" y="385" width="1400" height="400" fill="#d8ecc0" opacity="0.45"/>
+
+  <!-- Hungary -->
+  <path d="${HUNGARY}" fill="url(#lg)" stroke="#b0d080" stroke-width="1.5" filter="url(#ls)"/>
+
+  <!-- Alföld plains -->
+  <ellipse cx="580" cy="268" rx="158" ry="88" fill="#dff0b8" opacity="0.42"/>
+  <ellipse cx="440" cy="295" rx="80" ry="52" fill="#dff0b8" opacity="0.32"/>
+
+  <!-- Hills -->
+  ${HILLS.map(p=>`<path d="${p}" fill="url(#hg)" stroke="#a0c060" stroke-width="0.5" opacity="0.82"/>`).join("")}
+
+  <!-- Forests -->
+  ${FORESTS.map(f=>`
+    <ellipse cx="${f.cx}" cy="${f.cy}" rx="${f.rx}" ry="${f.ry}" fill="url(#fg)" opacity="0.85"/>
+    ${[[-0.38,-0.28],[0,0.05],[0.38,-0.1],[-0.18,0.32],[0.28,0.28]].map(([ox,oy])=>
+      `<circle cx="${f.cx+ox*f.rx}" cy="${f.cy+oy*f.ry}" r="3.5" fill="#1e4010" opacity="0.5"/>`
+    ).join("")}
+  `).join("")}
+
+  <!-- Forest labels -->
+  <text x="255" y="244" text-anchor="middle" font-size="6.5" fill="#1e4010" font-weight="700" font-family="sans-serif" opacity="0.75" paint-order="stroke" stroke="white" stroke-width="2.5">Bakony</text>
+  <text x="478" y="149" text-anchor="middle" font-size="6.5" fill="#1e4010" font-weight="700" font-family="sans-serif" opacity="0.75" paint-order="stroke" stroke="white" stroke-width="2.5">Mátra</text>
+  <text x="527" y="131" text-anchor="middle" font-size="6.5" fill="#1e4010" font-weight="700" font-family="sans-serif" opacity="0.75" paint-order="stroke" stroke="white" stroke-width="2.5">Bükk</text>
+  <text x="340" y="357" text-anchor="middle" font-size="6.5" fill="#1e4010" font-weight="700" font-family="sans-serif" opacity="0.75" paint-order="stroke" stroke="white" stroke-width="2.5">Mecsek</text>
+  <text x="154" y="274" text-anchor="middle" font-size="6" fill="#1e4010" font-weight="600" font-family="sans-serif" opacity="0.7" paint-order="stroke" stroke="white" stroke-width="2">Zala</text>
+
+  <!-- Balaton -->
+  <ellipse cx="268" cy="268" rx="54" ry="15" fill="url(#wg)" stroke="#2a8bc0" stroke-width="1"/>
+  <text x="268" y="272" text-anchor="middle" font-size="7" fill="#1a6090" font-weight="700" font-family="sans-serif">Balaton</text>
+
+  <!-- Velencei-tó -->
+  <ellipse cx="328" cy="245" rx="14" ry="6" fill="url(#wg)" stroke="#2a8bc0" stroke-width="0.8" opacity="0.85"/>
+
+  <!-- Fertő-tó -->
+  <ellipse cx="112" cy="160" rx="10" ry="18" fill="url(#wg)" stroke="#2a8bc0" stroke-width="0.8" opacity="0.85"/>
+  <text x="128" y="162" font-size="5.5" fill="#1a6090" font-weight="600" font-family="sans-serif" opacity="0.85">Fertő</text>
+
+  <!-- Duna -->
+  <path d="M345,62 C355,80 362,110 370,135 C378,160 378,180 372,205 C365,230 360,255 365,278 C370,300 378,320 382,345 C385,360 385,373 385,376"
+    stroke="#3a9fd4" stroke-width="5.5" fill="none" stroke-linecap="round" opacity="0.82"/>
+  <path d="M345,62 C355,80 362,110 370,135 C378,160 378,180 372,205 C365,230 360,255 365,278 C370,300 378,320 382,345 C385,360 385,373 385,376"
+    stroke="#80d0f0" stroke-width="2.5" fill="none" stroke-linecap="round" opacity="0.45"/>
+  <text x="352" y="240" font-size="8" fill="#1a6090" font-weight="700" font-family="sans-serif" transform="rotate(-80,352,240)" paint-order="stroke" stroke="white" stroke-width="2.5">Duna</text>
+
+  <!-- Tisza -->
+  <path d="M662,68 C658,90 650,118 642,145 C634,172 625,198 618,225 C610,252 605,278 600,305 C595,330 575,355 558,375"
+    stroke="#3a9fd4" stroke-width="4" fill="none" stroke-linecap="round" opacity="0.78"/>
+  <path d="M662,68 C658,90 650,118 642,145 C634,172 625,198 618,225 C610,252 605,278 600,305 C595,330 575,355 558,375"
+    stroke="#80d0f0" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.4"/>
+  <text x="635" y="178" font-size="7.5" fill="#1a6090" font-weight="700" font-family="sans-serif" transform="rotate(80,635,178)" paint-order="stroke" stroke="white" stroke-width="2.5">Tisza</text>
+
+  <!-- Rába -->
+  <path d="M115,132 C132,147 157,160 187,170 C212,180 240,184 262,190 C280,194 294,193 312,191"
+    stroke="#4aafd4" stroke-width="2.8" fill="none" stroke-linecap="round" opacity="0.68"/>
+
+  <!-- Körös -->
+  <path d="M755,200 C738,207 715,213 692,219 C668,225 645,229 622,233 C600,237 582,241 562,249"
+    stroke="#4aafd4" stroke-width="2.2" fill="none" stroke-linecap="round" opacity="0.58"/>
+
+  <!-- Roads -->
+  <line x1="390" y1="195" x2="215" y2="155" stroke="#e8d44a" stroke-width="1.8" opacity="0.55"/>
+  <line x1="390" y1="195" x2="530" y2="115" stroke="#e8d44a" stroke-width="1.8" opacity="0.55"/>
+  <line x1="390" y1="195" x2="620" y2="175" stroke="#e8d44a" stroke-width="1.8" opacity="0.55"/>
+  <line x1="390" y1="195" x2="345" y2="360" stroke="#e8d44a" stroke-width="1.8" opacity="0.55"/>
+  <line x1="390" y1="195" x2="530" y2="355" stroke="#e8d44a" stroke-width="1.5" opacity="0.45"/>
+  <line x1="390" y1="195" x2="460" y2="275" stroke="#e0e0e0" stroke-width="1.2" opacity="0.4"/>
+  <line x1="390" y1="195" x2="315" y2="230" stroke="#e0e0e0" stroke-width="1.2" opacity="0.4"/>
+
+  <!-- Cities -->
+  ${CITIES.map(city=>{
+    const sz=city.size==="major"?5.2:city.size==="large"?3.8:city.size==="medium"?2.9:2.2;
+    const fs=city.size==="major"?10:city.size==="large"?8.5:city.size==="medium"?7.2:6;
+    const fw=city.size==="major"||city.size==="large"?"700":"500";
+    const dotFill=city.size==="major"?"#cc2200":"#334455";
+    const dotStroke=city.size==="major"?"#ff6644":"#99aaaa";
+    // handle multiline names
+    const lines = city.name.split("\n");
+    const textContent = lines.length>1
+      ? `<text x="${city.x+sz+4}" y="${city.y+fs*0.3}" font-size="${fs}" fill="${city.size==='major'?'#aa1100':'#223344'}" font-weight="${fw}" font-family="sans-serif" paint-order="stroke" stroke="white" stroke-width="2.8" stroke-linejoin="round">
+           <tspan x="${city.x+sz+4}" dy="0">${lines[0]}</tspan>
+           <tspan x="${city.x+sz+4}" dy="${fs*1.15}">${lines[1]}</tspan>
+         </text>`
+      : `<text x="${city.x+sz+4}" y="${city.y+fs*0.38}" font-size="${fs}" fill="${city.size==='major'?'#aa1100':'#223344'}" font-weight="${fw}" font-family="sans-serif" paint-order="stroke" stroke="white" stroke-width="2.8" stroke-linejoin="round">${city.name}</text>`;
+    return `
+      <circle cx="${city.x}" cy="${city.y}" r="${sz+2}" fill="white" opacity="0.7"/>
+      <circle cx="${city.x}" cy="${city.y}" r="${sz}" fill="${dotFill}" stroke="${dotStroke}" stroke-width="0.9"/>
+      ${textContent}
+    `;
+  }).join("")}
+
+  <!-- Hungary label -->
+  <text x="430" y="410" text-anchor="middle" font-size="11" fill="#7aaa50" font-weight="700" font-family="sans-serif" opacity="0.55">Magyarország</text>
+
+  <!-- Event pins -->
+  ${filtered.map(e=>{
+    const cat=getCat(e.category);
+    const isActive=selectedEvent&&selectedEvent.id===e.id;
+    const r=isActive?14:11;
+    return `
+      <g data-event-id="${e.id}" class="event-pin" style="cursor:pointer" filter="url(#ps)">
+        <circle cx="${e.cx}" cy="${e.cy}" r="${isActive?20:15}" fill="${cat.color}" opacity="0">
+          <animate attributeName="r" values="${isActive?'14;26;14':'10;20;10'}" dur="2.2s" repeatCount="indefinite"/>
+          <animate attributeName="opacity" values="0.55;0;0.55" dur="2.2s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="${e.cx}" cy="${e.cy}" r="${r}" fill="${cat.color}" stroke="white" stroke-width="${isActive?2.8:2}"/>
+        <text x="${e.cx}" y="${e.cy+5.5}" text-anchor="middle" font-size="${isActive?12:9.5}" style="user-select:none">${cat.emoji}</text>
+      </g>
+    `;
+  }).join("")}
+  `;
+  return svg;
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function render() {
+  const root = document.getElementById("root");
+  root.innerHTML = "";
+  root.appendChild(buildScreen());
+  attachEvents();
+}
+
+function buildScreen() {
+  const wrap = el("div", {style:"height:100%;display:flex;flex-direction:column;"});
+
+  if (state.selectedEvent) {
+    return buildEventDetail(state.selectedEvent);
+  }
+
+  // Header area
+  const header = buildHeader();
+  wrap.appendChild(header);
+
+  const content = el("div", {style:"flex:1;overflow:hidden;position:relative;"});
+
+  if (state.tab==="map") {
+    const mapWrap = el("div", {style:"height:100%;position:relative;"});
+    mapWrap.appendChild(buildMap());
+
+    // Zoom buttons
+    const zoomWrap = el("div", {style:"position:absolute;bottom:12px;right:12px;display:flex;flex-direction:column;gap:5px;z-index:10;"});
+    ["+","−"].forEach((t,i)=>{
+      const btn = el("button", {
+        "data-zoom":i===0?"in":"out",
+        style:"width:34px;height:34px;border-radius:7px;border:1px solid #ccc;background:white;font-size:20px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px #0003;color:#333;"
+      });
+      btn.textContent = t;
+      zoomWrap.appendChild(btn);
+    });
+    mapWrap.appendChild(zoomWrap);
+    content.appendChild(mapWrap);
+  } else if (state.tab==="explore") {
+    content.appendChild(buildExplore());
+  } else if (state.tab==="create") {
+    content.appendChild(buildCreate());
+  } else if (state.tab==="profile") {
+    content.appendChild(buildProfile());
+  }
+
+  wrap.appendChild(content);
+  wrap.appendChild(buildBottomNav());
+  return wrap;
+}
+
+function buildHeader() {
+  const h = el("div", {style:"background:#fff;padding:14px 16px 8px;box-shadow:0 1px 4px #0001;flex-shrink:0;"});
+
+  if (state.tab==="map") {
+    const top = el("div", {style:"display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;"});
+    const logo = el("div", {style:"font-size:24px;font-weight:900;letter-spacing:-1px;color:#C77DFF;"});
+    logo.textContent = "MOVE";
+    const loc = el("div", {style:"font-size:12px;color:#aaa;font-weight:500;"});
+    loc.textContent = "🇭🇺 Magyarország";
+    top.appendChild(logo); top.appendChild(loc);
+    h.appendChild(top);
+
+    const filters = el("div", {style:"display:flex;gap:7px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;"});
+    CATS.forEach(cat=>{
+      const active = state.filters.includes(cat.id);
+      const btn = el("button", {
+        "data-filter-cat": cat.id,
+        style:`flex-shrink:0;display:flex;align-items:center;gap:4px;padding:5px 10px;border-radius:20px;border:1.5px solid ${active?cat.color:"#e0e0e0"};background:${active?cat.color+"18":"#f5f5f5"};color:${active?cat.color:"#999"};font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;`
+      });
+      btn.innerHTML = `<span>${cat.emoji}</span><span>${cat.label}</span>`;
+      filters.appendChild(btn);
+    });
+    h.appendChild(filters);
+  } else {
+    const titles = {explore:"Felfedezés",create:"Új program",profile:"Profil"};
+    const top = el("div", {style:"display:flex;align-items:center;justify-content:space-between;"});
+    const t = el("div", {style:"font-size:22px;font-weight:800;color:#111;"});
+    t.textContent = titles[state.tab]||"";
+    const logo = el("div", {style:"font-size:18px;font-weight:900;color:#C77DFF;"});
+    logo.textContent = "MOVE";
+    top.appendChild(t); top.appendChild(logo);
+    h.appendChild(top);
+
+    if (state.tab==="explore") {
+      const inp = el("input", {
+        id:"explore-search", type:"text", placeholder:"🔍  Keresés...",
+        value: state.exploreSearch,
+        style:"width:100%;margin-top:10px;background:#f4f4f4;border:none;border-radius:12px;padding:10px 14px;font-size:14px;color:#111;outline:none;"
+      });
+      h.appendChild(inp);
+    }
+  }
+  return h;
+}
+
+function buildExplore() {
+  const wrap = el("div", {style:"height:100%;overflow-y:auto;padding:10px 16px 20px;scrollbar-width:none;"});
+  const evs = state.events.filter(e=> {
+    const q=state.exploreSearch.toLowerCase();
+    return e.name.toLowerCase().includes(q)||e.location.toLowerCase().includes(q);
+  });
+  evs.forEach(e=>{
+    const cat=getCat(e.category);
+    const fr=e.participants.length/e.maxCount;
+    const card=el("div",{"data-open-event":e.id,style:`background:#fafafa;border-radius:14px;padding:14px;margin-bottom:10px;border:1px solid #eee;cursor:pointer;`});
+    card.innerHTML=`
+      <div style="display:flex;align-items:flex-start;gap:11px;">
+        <div style="width:46px;height:46px;border-radius:13px;background:${cat.color}18;border:1.5px solid ${cat.color}33;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;">${cat.emoji}</div>
+        <div style="flex:1;min-width:0;">
+          <div style="color:#111;font-weight:700;font-size:14px;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${e.name}</div>
+          <div style="color:#bbb;font-size:11px;margin-bottom:8px;">📍 ${e.location} · 📅 ${e.date}</div>
+          <div style="display:flex;align-items:center;gap:7px;">
+            <div style="flex:1;height:4px;background:#eee;border-radius:2px;overflow:hidden;">
+              <div style="height:100%;width:${Math.min(fr*100,100)}%;background:${cat.color};border-radius:2px;"></div>
+            </div>
+            <span style="font-size:10px;color:${fr>=1?"#FF6B6B":cat.color};font-weight:600;">${e.participants.length}/${e.maxCount}</span>
+          </div>
+        </div>
+      </div>`;
+    wrap.appendChild(card);
+  });
+  if(evs.length===0){const empty=el("div",{style:"text-align:center;color:#ccc;font-size:14px;padding:40px 0;"});empty.textContent="Nincs találat 🔍";wrap.appendChild(empty);}
+  return wrap;
+}
+
+function buildCreate() {
+  const f=state.createForm;
+  const selCat=getCat(f.category);
+  const wrap=el("div",{style:"height:100%;overflow-y:auto;padding:16px 16px 0;scrollbar-width:none;"});
+  const sub=el("div",{style:"font-size:13px;color:#bbb;margin-bottom:16px;"});sub.textContent="Hozz létre egy eseményt a térképen!";wrap.appendChild(sub);
+
+  if(state.createSaved){
+    const ok=el("div",{style:"background:#06D6A012;border:1.5px solid #06D6A0;border-radius:11px;padding:10px 14px;color:#06D6A0;font-size:13px;font-weight:700;margin-bottom:14px;text-align:center;"});
+    ok.textContent="✓ Program létrehozva!";wrap.appendChild(ok);
+  }
+
+  // Category
+  const catLabel=el("div",{style:"color:#aaa;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:7px;"});catLabel.textContent="Kategória";wrap.appendChild(catLabel);
+  const catGrid=el("div",{style:"display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;"});
+  CATS.forEach(cat=>{
+    const active=f.category===cat.id;
+    const btn=el("button",{"data-cat-select":cat.id,style:`padding:6px 11px;border-radius:20px;border:1.5px solid ${active?cat.color:"#eee"};background:${active?cat.color+"15":"#f8f8f8"};color:${active?cat.color:"#aaa"};font-size:11px;font-weight:600;cursor:pointer;`});
+    btn.textContent=cat.emoji+" "+cat.label;catGrid.appendChild(btn);
+  });
+  wrap.appendChild(catGrid);
+
+  // Fields
+  [
+    {k:"name",l:"Program neve",p:"pl. Kávézós reggel",t:"text"},
+    {k:"desc",l:"Leírás",p:"Miről szól a program?",t:"text"},
+    {k:"location",l:"Helyszín",p:"pl. Budapest, Szimpla Kert",t:"text"},
+  ].forEach(({k,l,p,t})=>{
+    const lbl=el("div",{style:"color:#aaa;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:5px;"});lbl.textContent=l;
+    const input=el("input",{id:`cf-${k}`,type:t,placeholder:p,value:f[k]||"","data-cf-field":k,style:"width:100%;background:#f8f8f8;border:1.5px solid #eee;border-radius:11px;padding:11px 13px;color:#111;font-size:14px;outline:none;margin-bottom:13px;"});
+    wrap.appendChild(lbl);wrap.appendChild(input);
+  });
+
+  const dateRow=el("div",{style:"display:flex;gap:8px;margin-bottom:13px;"});
+  ["date","time"].forEach(k=>{
+    const col=el("div",{style:"flex:1;"});
+    const lbl=el("div",{style:"color:#aaa;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:5px;"});lbl.textContent=k==="date"?"Dátum":"Időpont";
+    const input=el("input",{id:`cf-${k}`,type:k,value:f[k]||"","data-cf-field":k,style:"width:100%;background:#f8f8f8;border:1.5px solid #eee;border-radius:11px;padding:11px 13px;color:#111;font-size:14px;outline:none;"});
+    col.appendChild(lbl);col.appendChild(input);dateRow.appendChild(col);
+  });
+  wrap.appendChild(dateRow);
+
+  const sliderLabel=el("div",{style:"color:#aaa;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px;"});
+  sliderLabel.innerHTML=`Max. létszám: <span style="color:${selCat.color};font-weight:800;">${f.maxCount} fő</span>`;
+  const slider=el("input",{id:"cf-maxCount",type:"range",min:"2",max:"50",value:f.maxCount,"data-cf-field":"maxCount",style:`width:100%;accent-color:${selCat.color};margin-bottom:4px;`});
+  const sliderEnd=el("div",{style:"display:flex;justify-content:space-between;font-size:10px;color:#ccc;margin-bottom:20px;"});
+  sliderEnd.innerHTML="<span>2</span><span>50</span>";
+  wrap.appendChild(sliderLabel);wrap.appendChild(slider);wrap.appendChild(sliderEnd);
+
+  const disabled=!f.name||!f.location||!f.date||!f.time;
+  const saveBtn=el("button",{id:"create-save-btn",style:`width:100%;padding:13px;border-radius:13px;border:none;background:linear-gradient(135deg,${selCat.color},${selCat.color}bb);color:#fff;font-weight:800;font-size:15px;cursor:${disabled?"not-allowed":"pointer"};margin-bottom:40px;opacity:${disabled?0.45:1};`});
+  saveBtn.textContent=selCat.emoji+" Program létrehozása";
+  wrap.appendChild(saveBtn);
+  return wrap;
+}
+
+function buildProfile() {
+  const p=state.profile;
+  const myEvents=state.events.filter(e=>state.joined.includes(e.id));
+  const wrap=el("div",{style:"height:100%;overflow-y:auto;padding:20px 16px 0;scrollbar-width:none;"});
+
+  if(state.editProfile){
+    const ef=state.editProfileForm||{...p};
+    const title=el("div",{style:"font-size:19px;font-weight:800;color:#111;margin-bottom:16px;"});title.textContent="Profil szerkesztése";wrap.appendChild(title);
+    [
+      {k:"name",l:"Neved",p:"Neved"},
+      {k:"age",l:"Korod",p:"pl. 22"},
+      {k:"bio",l:"Bio",p:"Pár szó rólad..."},
+      {k:"avatar",l:"Avatar emoji",p:"pl. 😎"},
+    ].forEach(({k,l,p})=>{
+      const lbl=el("div",{style:"color:#aaa;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:5px;"});lbl.textContent=l;
+      const inp=el("input",{id:`pf-${k}`,type:"text",placeholder:p,value:ef[k]||"","data-pf-field":k,style:"width:100%;background:#f8f8f8;border:1.5px solid #eee;border-radius:11px;padding:11px 13px;color:#111;font-size:14px;outline:none;margin-bottom:13px;"});
+      wrap.appendChild(lbl);wrap.appendChild(inp);
+    });
+    const saveBtn=el("button",{id:"profile-save-btn",style:"width:100%;padding:12px;border-radius:12px;border:none;background:#C77DFF;color:#fff;font-weight:800;font-size:14px;cursor:pointer;margin-bottom:10px;"});saveBtn.textContent="Mentés";
+    const cancelBtn=el("button",{id:"profile-cancel-btn",style:"width:100%;padding:12px;border-radius:12px;border:1.5px solid #eee;background:#fff;color:#aaa;font-weight:700;font-size:14px;cursor:pointer;margin-bottom:30px;"});cancelBtn.textContent="Mégse";
+    wrap.appendChild(saveBtn);wrap.appendChild(cancelBtn);
+    return wrap;
+  }
+
+  const avatarRow=el("div",{style:"display:flex;align-items:center;gap:14px;margin-bottom:20px;"});
+  const avatar=el("div",{style:"width:68px;height:68px;border-radius:50%;background:linear-gradient(135deg,#C77DFF,#7B2FBE);display:flex;align-items:center;justify-content:center;font-size:32px;box-shadow:0 0 18px #C77DFF44;flex-shrink:0;"});
+  avatar.textContent=p.avatar||"👤";
+  const info=el("div");
+  const nameDiv=el("div",{style:"color:#111;font-size:20px;font-weight:800;"});nameDiv.textContent=p.name||"Felhasználó";
+  const ageDiv=el("div",{style:"color:#bbb;font-size:12px;"});ageDiv.textContent=p.age?p.age+" éves":"";
+  info.appendChild(nameDiv);info.appendChild(ageDiv);
+  avatarRow.appendChild(avatar);avatarRow.appendChild(info);
+  wrap.appendChild(avatarRow);
+
+  if(p.bio){
+    const bioBox=el("div",{style:"background:#f8f8f8;border-radius:13px;padding:13px;margin-bottom:16px;"});
+    const bioLabel=el("div",{style:"color:#ccc;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px;"});bioLabel.textContent="Bio";
+    const bioText=el("div",{style:"color:#444;font-size:14px;line-height:1.5;"});bioText.textContent=p.bio;
+    bioBox.appendChild(bioLabel);bioBox.appendChild(bioText);wrap.appendChild(bioBox);
+  }
+
+  const editBtn=el("button",{id:"profile-edit-btn",style:"width:100%;padding:11px;border-radius:12px;border:1.5px solid #eee;background:#fff;color:#C77DFF;font-weight:700;font-size:13px;cursor:pointer;margin-bottom:18px;"});
+  editBtn.textContent="✏️ Profil szerkesztése";wrap.appendChild(editBtn);
+
+  const statsRow=el("div",{style:"display:flex;gap:9px;margin-bottom:20px;"});
+  [{l:"Program",v:myEvents.length},{l:"Kategória",v:[...new Set(myEvents.map(e=>e.category))].length}].forEach(s=>{
+    const box=el("div",{style:"flex:1;background:#f8f8f8;border-radius:13px;padding:12px;text-align:center;"});
+    const num=el("div",{style:"color:#C77DFF;font-size:26px;font-weight:800;"});num.textContent=s.v;
+    const txt=el("div",{style:"color:#bbb;font-size:10px;"});txt.textContent=s.l;
+    box.appendChild(num);box.appendChild(txt);statsRow.appendChild(box);
+  });
+  wrap.appendChild(statsRow);
+
+  const secLabel=el("div",{style:"color:#ddd;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px;"});secLabel.textContent="Programjaim";wrap.appendChild(secLabel);
+
+  if(myEvents.length===0){const empty=el("div",{style:"color:#ddd;font-size:13px;text-align:center;padding:20px 0;"});empty.textContent="Még nem csatlakoztál programhoz 👇";wrap.appendChild(empty);}
+  myEvents.forEach(e=>{
+    const cat=getCat(e.category);
+    const card=el("div",{style:`background:#f8f8f8;border-radius:12px;padding:13px;margin-bottom:9px;border:1px solid ${cat.color}22;`});
+    card.innerHTML=`<div style="display:flex;align-items:center;gap:9px;"><span style="font-size:20px;">${cat.emoji}</span><div><div style="color:#111;font-weight:700;font-size:13px;">${e.name}</div><div style="color:#bbb;font-size:11px;">📍 ${e.location} · ${e.date}</div></div></div>`;
+    wrap.appendChild(card);
+  });
+  const spacer=el("div",{style:"height:40px;"});wrap.appendChild(spacer);
+  return wrap;
+}
+
+function buildEventDetail(event) {
+  const cat=getCat(event.category);
+  const isJoined=state.joined.includes(event.id);
+  const fr=event.participants.length/event.maxCount;
+  const chatKey=event.id;
+  const chatHistory=state.chatInputs["history_"+chatKey]||event.chat||[];
+
+  const wrap=el("div",{style:"height:100%;display:flex;flex-direction:column;background:#fff;"});
+
+  // Top
+  const top=el("div",{style:`background:linear-gradient(180deg,${cat.color}20 0%,#fff 100%);padding:46px 18px 14px;position:relative;flex-shrink:0;`});
+  const backBtn=el("button",{id:"event-back",style:"position:absolute;top:13px;left:13px;background:#f0f0f0;border:none;color:#333;width:36px;height:36px;border-radius:50%;font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center;"});
+  backBtn.textContent="←";top.appendChild(backBtn);
+
+  const headRow=el("div",{style:"display:flex;align-items:center;gap:11px;margin-bottom:9px;"});
+  const icon=el("div",{style:`width:50px;height:50px;border-radius:14px;background:${cat.color}22;border:2px solid ${cat.color};display:flex;align-items:center;justify-content:center;font-size:26px;`});
+  icon.textContent=cat.emoji;
+  const headText=el("div");
+  const catLabel=el("div",{style:`color:${cat.color};font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;`});catLabel.textContent=cat.label;
+  const nameLabel=el("div",{style:"color:#111;font-size:19px;font-weight:800;"});nameLabel.textContent=event.name;
+  headText.appendChild(catLabel);headText.appendChild(nameLabel);
+  headRow.appendChild(icon);headRow.appendChild(headText);top.appendChild(headRow);
+
+  const desc=el("div",{style:"color:#777;font-size:13px;margin-bottom:7px;"});desc.textContent=event.desc;top.appendChild(desc);
+  const meta=el("div",{style:"display:flex;gap:12px;font-size:11px;color:#aaa;"});
+  meta.innerHTML=`<span>📍 ${event.location}</span><span>📅 ${event.date}</span><span>🕐 ${event.time}</span>`;
+  top.appendChild(meta);
+  wrap.appendChild(top);
+
+  // Organizer + join
+  const mid=el("div",{style:"padding:10px 18px;border-bottom:1px solid #f0f0f0;flex-shrink:0;"});
+  const orgRow=el("div",{style:"display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;"});
+  const orgLeft=el("div",{style:"display:flex;align-items:center;gap:8px;"});
+  const orgAvatar=el("div",{style:`width:30px;height:30px;border-radius:50%;background:${cat.color};display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;`});orgAvatar.textContent=event.organizer[0];
+  const orgInfo=el("div");
+  const orgLbl=el("div",{style:"color:#aaa;font-size:10px;"});orgLbl.textContent="Szervező";
+  const orgName=el("div",{style:"color:#111;font-size:13px;font-weight:600;"});orgName.textContent=event.organizer;
+  orgInfo.appendChild(orgLbl);orgInfo.appendChild(orgName);orgLeft.appendChild(orgAvatar);orgLeft.appendChild(orgInfo);
+
+  const partRight=el("div",{style:"text-align:right;"});
+  const partLbl=el("div",{style:"color:#aaa;font-size:10px;margin-bottom:3px;"});partLbl.textContent="Résztvevők";
+  const barRow=el("div",{style:"display:flex;align-items:center;gap:6px;"});
+  const barBg=el("div",{style:"height:5px;width:68px;background:#eee;border-radius:3px;overflow:hidden;"});
+  const barFill=el("div",{style:`height:100%;width:${Math.min(fr*100,100)}%;background:${cat.color};border-radius:3px;`});
+  barBg.appendChild(barFill);
+  const partCount=el("span",{style:`font-size:11px;color:${fr>=1?"#FF6B6B":cat.color};font-weight:700;`});partCount.textContent=`${event.participants.length}/${event.maxCount}`;
+  barRow.appendChild(barBg);barRow.appendChild(partCount);
+  partRight.appendChild(partLbl);partRight.appendChild(barRow);
+  orgRow.appendChild(orgLeft);orgRow.appendChild(partRight);mid.appendChild(orgRow);
+
+  const joinBtn=el("button",{id:"join-btn",style:`width:100%;padding:11px;border-radius:12px;border:${isJoined?`1.5px solid ${cat.color}`:"none"};background:${isJoined?"#fff":cat.color};color:${isJoined?cat.color:"#fff"};font-weight:700;font-size:14px;cursor:pointer;`});
+  joinBtn.textContent=isJoined?"✓ Csatlakoztál":"Csatlakozás";
+  mid.appendChild(joinBtn);wrap.appendChild(mid);
+
+  // Chat
+  const chatWrap=el("div",{style:"flex:1;display:flex;flex-direction:column;min-height:0;"});
+  const chatTitle=el("div",{style:"padding:8px 18px 4px;color:#ccc;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;flex-shrink:0;"});chatTitle.textContent="Esemény chat";
+  chatWrap.appendChild(chatTitle);
+
+  const chatList=el("div",{id:"chat-list",style:"flex:1;overflow-y:auto;padding:0 18px 8px;scrollbar-width:none;"});
+  if(chatHistory.length===0){const empty=el("div",{style:"color:#ddd;font-size:13px;text-align:center;margin-top:16px;"});empty.textContent="Még nincs üzenet — légy az első! 👋";chatList.appendChild(empty);}
+  chatHistory.forEach(m=>{
+    const isMe=m.user===state.profile.name||m.user==="Levente";
+    const row=el("div",{style:`display:flex;flex-direction:${isMe?"row-reverse":"row"};gap:7px;margin-bottom:9px;align-items:flex-end;`});
+    if(!isMe){const av=el("div",{style:`width:26px;height:26px;border-radius:50%;background:${cat.color}33;display:flex;align-items:center;justify-content:center;font-size:10px;color:${cat.color};font-weight:700;`});av.textContent=m.user[0];row.appendChild(av);}
+    const bubble=el("div",{style:"max-width:72%;"});
+    if(!isMe){const uname=el("div",{style:"font-size:9px;color:#bbb;margin-bottom:2px;"});uname.textContent=m.user;bubble.appendChild(uname);}
+    const msg=el("div",{style:`padding:8px 12px;border-radius:${isMe?"14px 14px 3px 14px":"14px 14px 14px 3px"};background:${isMe?cat.color:"#f2f2f2"};color:${isMe?"#fff":"#222"};font-size:13px;`});msg.textContent=m.msg;
+    bubble.appendChild(msg);row.appendChild(bubble);chatList.appendChild(row);
+  });
+  chatWrap.appendChild(chatList);
+
+  const inputRow=el("div",{style:"padding:8px 13px 20px;display:flex;gap:7px;border-top:1px solid #f0f0f0;flex-shrink:0;"});
+  const chatInput=el("input",{id:"chat-input",type:"text",placeholder:"Írj valamit...",style:"flex:1;background:#f4f4f4;border:none;border-radius:20px;padding:9px 14px;color:#222;font-size:13px;outline:none;"});
+  const sendBtn=el("button",{id:"chat-send",style:`width:40px;height:40px;border-radius:50%;background:${cat.color};border:none;color:#fff;font-size:18px;cursor:pointer;`});
+  sendBtn.textContent="↑";
+  inputRow.appendChild(chatInput);inputRow.appendChild(sendBtn);
+  chatWrap.appendChild(inputRow);
+  wrap.appendChild(chatWrap);
+
+  // Scroll to bottom
+  setTimeout(()=>{ if(chatList) chatList.scrollTop=chatList.scrollHeight; },30);
+
+  return wrap;
+}
+
+function buildBottomNav() {
+  const tabs=[
+    {id:"map",emoji:"🗺️",label:"Térkép"},
+    {id:"explore",emoji:"🔍",label:"Felfedezés"},
+    {id:"create",emoji:"＋",label:"Létrehozás",accent:true},
+    {id:"profile",emoji:"👤",label:"Profil"},
+  ];
+  const nav=el("div",{style:"display:flex;background:#fff;border-top:1px solid #eee;padding:5px 0 env(safe-area-inset-bottom,14px);flex-shrink:0;"});
+  tabs.forEach(t=>{
+    const btn=el("button",{"data-tab":t.id,style:`flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:none;cursor:pointer;padding:4px 0;`});
+    const icon=el("div",{style:`width:${t.accent?44:30}px;height:${t.accent?44:30}px;border-radius:${t.accent?13:50}%;background:${t.accent?"linear-gradient(135deg,#C77DFF,#7B2FBE)":state.tab===t.id?"#C77DFF14":"transparent"};display:flex;align-items:center;justify-content:center;font-size:${t.accent?22:17}px;margin-top:${t.accent?-12:0}px;box-shadow:${t.accent?"0 3px 14px #C77DFF44":"none"};color:${t.accent?"#fff":state.tab===t.id?"#C77DFF":"#bbb"};transition:all .12s;`});
+    icon.textContent=t.emoji;
+    const label=el("span",{style:`font-size:9px;font-weight:600;color:${t.accent?"#C77DFF":state.tab===t.id?"#C77DFF":"#ccc"};`});
+    label.textContent=t.label;
+    btn.appendChild(icon);btn.appendChild(label);nav.appendChild(btn);
+  });
+  return nav;
+}
+
+// ── EVENTS ────────────────────────────────────────────────────────────────────
+function attachEvents() {
+  // Tab nav
+  document.querySelectorAll("[data-tab]").forEach(btn=>{
+    btn.addEventListener("click",()=>{ setState({tab:btn.dataset.tab,selectedEvent:null}); });
+  });
+
+  // Category filter
+  document.querySelectorAll("[data-filter-cat]").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      const id=btn.dataset.filterCat;
+      setState(s=>({filters:s.filters.includes(id)?s.filters.filter(f=>f!==id):[...s.filters,id]}));
+    });
+  });
+
+  // Explore search
+  const searchInput=document.getElementById("explore-search");
+  if(searchInput) searchInput.addEventListener("input",e=>setState({exploreSearch:e.target.value}));
+
+  // Open event cards
+  document.querySelectorAll("[data-open-event]").forEach(card=>{
+    card.addEventListener("click",()=>{
+      const id=parseInt(card.dataset.openEvent);
+      const ev=state.events.find(e=>e.id===id);
+      if(ev) setState({selectedEvent:ev});
+    });
+  });
+
+  // Map pins
+  const svg=document.getElementById("map-svg");
+  if(svg){
+    svg.querySelectorAll(".event-pin").forEach(pin=>{
+      pin.addEventListener("click",()=>{
+        const id=parseInt(pin.dataset.eventId);
+        const ev=state.events.find(e=>e.id===id);
+        if(ev) setState({selectedEvent:ev,tab:"map"});
+      });
+    });
+
+    // Map drag (touch)
+    let dragStart=null;
+    let startVb=null;
+    svg.addEventListener("touchstart",(e)=>{
+      if(e.target.closest(".event-pin")) return;
+      if(e.touches.length===1){
+        dragStart={x:e.touches[0].clientX,y:e.touches[0].clientY};
+        startVb={...state.mapVb};
+      }
+    },{passive:true});
+    svg.addEventListener("touchmove",(e)=>{
+      if(!dragStart||e.touches.length!==1) return;
+      const svgEl=svg.getBoundingClientRect();
+      const scaleX=state.mapVb.w/svgEl.width;
+      const scaleY=state.mapVb.h/svgEl.height;
+      const dx=(dragStart.x-e.touches[0].clientX)*scaleX;
+      const dy=(dragStart.y-e.touches[0].clientY)*scaleY;
+      setState({mapVb:{...startVb,x:startVb.x+dx,y:startVb.y+dy}});
+    },{passive:true});
+    svg.addEventListener("touchend",()=>{ dragStart=null; },{passive:true});
+
+    // Mouse drag for desktop
+    let mouseDrag=null;
+    svg.addEventListener("mousedown",(e)=>{
+      if(e.target.closest(".event-pin")) return;
+      mouseDrag={x:e.clientX,y:e.clientY};startVb={...state.mapVb};
+    });
+    window.addEventListener("mousemove",(e)=>{
+      if(!mouseDrag) return;
+      const svgEl=svg.getBoundingClientRect();
+      const scaleX=state.mapVb.w/svgEl.width;
+      const scaleY=state.mapVb.h/svgEl.height;
+      const dx=(mouseDrag.x-e.clientX)*scaleX;
+      const dy=(mouseDrag.y-e.clientY)*scaleY;
+      setState({mapVb:{...startVb,x:startVb.x+dx,y:startVb.y+dy}});
+    });
+    window.addEventListener("mouseup",()=>{ mouseDrag=null; });
+
+    // Wheel zoom
+    svg.addEventListener("wheel",(e)=>{
+      e.preventDefault();
+      const f=e.deltaY>0?1.12:0.88;
+      setState(s=>{
+        const nw=Math.max(180,Math.min(820,s.mapVb.w*f));
+        const nh=Math.max(90,Math.min(460,s.mapVb.h*f));
+        return {mapVb:{x:s.mapVb.x+(s.mapVb.w-nw)/2,y:s.mapVb.y+(s.mapVb.h-nh)/2,w:nw,h:nh}};
+      });
+    },{passive:false});
+  }
+
+  // Zoom btns
+  document.querySelectorAll("[data-zoom]").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      const f=btn.dataset.zoom==="in"?0.78:1.28;
+      setState(s=>{
+        const nw=Math.max(180,Math.min(820,s.mapVb.w*f));
+        const nh=Math.max(90,Math.min(460,s.mapVb.h*f));
+        return {mapVb:{x:s.mapVb.x+(s.mapVb.w-nw)/2,y:s.mapVb.y+(s.mapVb.h-nh)/2,w:nw,h:nh}};
+      });
+    });
+  });
+
+  // Event detail back
+  const backBtn=document.getElementById("event-back");
+  if(backBtn) backBtn.addEventListener("click",()=>setState({selectedEvent:null}));
+
+  // Join button
+  const joinBtn=document.getElementById("join-btn");
+  if(joinBtn) joinBtn.addEventListener("click",()=>{
+    const id=state.selectedEvent.id;
+    const newJoined=state.joined.includes(id)?state.joined.filter(j=>j!==id):[...state.joined,id];
+    saveJoined(newJoined);
+    // Also update participant list
+    const newEvents=state.events.map(e=>{
+      if(e.id!==id) return e;
+      const userName=state.profile.name||"Te";
+      if(state.joined.includes(id)){
+        return {...e,participants:e.participants.filter(p=>p!==userName)};
+      } else {
+        return {...e,participants:[...e.participants,userName]};
+      }
+    });
+    saveEvents(newEvents);
+    setState({joined:newJoined,events:newEvents,selectedEvent:newEvents.find(e=>e.id===id)});
+  });
+
+  // Chat send
+  const sendBtn=document.getElementById("chat-send");
+  const chatInput=document.getElementById("chat-input");
+  function sendChat(){
+    if(!chatInput||!chatInput.value.trim()) return;
+    const msg=chatInput.value.trim();
+    const newEvents=state.events.map(e=>{
+      if(e.id!==state.selectedEvent.id) return e;
+      return {...e,chat:[...e.chat,{user:state.profile.name||"Te",msg}]};
+    });
+    saveEvents(newEvents);
+    const newSel=newEvents.find(e=>e.id===state.selectedEvent.id);
+    setState({events:newEvents,selectedEvent:newSel});
+  }
+  if(sendBtn) sendBtn.addEventListener("click",sendChat);
+  if(chatInput) chatInput.addEventListener("keydown",e=>{if(e.key==="Enter") sendChat();});
+
+  // Create form fields
+  document.querySelectorAll("[data-cf-field]").forEach(inp=>{
+    inp.addEventListener("input",e=>{
+      const k=e.target.dataset.cfField;
+      const v=k==="maxCount"?Number(e.target.value):e.target.value;
+      setState(s=>({createForm:{...s.createForm,[k]:v}}));
+    });
+  });
+  document.querySelectorAll("[data-cat-select]").forEach(btn=>{
+    btn.addEventListener("click",()=>setState(s=>({createForm:{...s.createForm,category:btn.dataset.catSelect}})));
+  });
+  const saveBtn=document.getElementById("create-save-btn");
+  if(saveBtn) saveBtn.addEventListener("click",()=>{
+    const f=state.createForm;
+    if(!f.name||!f.location||!f.date||!f.time) return;
+    const newEvent={
+      id:state.events.length+1,name:f.name,category:f.category,
+      location:f.location,desc:f.desc,date:f.date,time:f.time,
+      maxCount:f.maxCount,participants:[state.profile.name||"Te"],
+      cx:200+Math.random()*430,cy:120+Math.random()*210,
+      organizer:state.profile.name||"Te",chat:[],
+    };
+    const newEvents=[...state.events,newEvent];
+    const newJoined=[...state.joined,newEvent.id];
+    saveEvents(newEvents);saveJoined(newJoined);
+    setState({events:newEvents,joined:newJoined,createSaved:true,createForm:{name:"",desc:"",location:"",date:"",time:"",maxCount:10,category:"kavezas"}});
+    setTimeout(()=>setState({createSaved:false,tab:"map"}),1800);
+  });
+
+  // Profile edit
+  const editBtn=document.getElementById("profile-edit-btn");
+  if(editBtn) editBtn.addEventListener("click",()=>setState({editProfile:true,editProfileForm:{...state.profile}}));
+
+  document.querySelectorAll("[data-pf-field]").forEach(inp=>{
+    inp.addEventListener("input",e=>{
+      const k=e.target.dataset.pfField;
+      setState(s=>({editProfileForm:{...s.editProfileForm,[k]:e.target.value}}));
+    });
+  });
+  const profileSave=document.getElementById("profile-save-btn");
+  if(profileSave) profileSave.addEventListener("click",()=>{
+    const p=state.editProfileForm||state.profile;
+    saveProfile(p);
+    setState({profile:p,editProfile:false,editProfileForm:null});
+  });
+  const profileCancel=document.getElementById("profile-cancel-btn");
+  if(profileCancel) profileCancel.addEventListener("click",()=>setState({editProfile:false,editProfileForm:null}));
+}
+
+// ── UTILS ─────────────────────────────────────────────────────────────────────
+function el(tag, attrs={}) {
+  const e=document.createElement(tag);
+  Object.entries(attrs).forEach(([k,v])=>{
+    if(k==="style") e.style.cssText=v;
+    else e.setAttribute(k,v);
+  });
+  return e;
+}
+
+// ── PWA / INSTALL ─────────────────────────────────────────────────────────────
+let deferredPrompt=null;
+window.addEventListener("beforeinstallprompt",(e)=>{
+  e.preventDefault();
+  deferredPrompt=e;
+  const banner=document.getElementById("install-banner");
+  if(banner){ banner.style.display="flex"; }
+});
+document.getElementById("install-btn").addEventListener("click",()=>{
+  if(deferredPrompt){ deferredPrompt.prompt(); deferredPrompt.userChoice.then(()=>{ deferredPrompt=null; document.getElementById("install-banner").style.display="none"; }); }
+});
+document.getElementById("close-banner").addEventListener("click",()=>{
+  document.getElementById("install-banner").style.display="none";
+});
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+render();
+
+// Service Worker
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
